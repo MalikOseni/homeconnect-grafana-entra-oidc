@@ -6,32 +6,38 @@ tags: ["Microsoft Entra ID", "OIDC", "SSO", "Grafana", "Docker", "IAM", "RBAC", 
 
 # Building a Local OIDC SSO Lab: Grafana OSS with Microsoft Entra ID
 
-I wanted a practical way to understand enterprise identity integration beyond reading about OAuth, OpenID Connect and role-based access control. The goal was to build a small lab where an application could authenticate through Microsoft Entra ID and receive application permissions centrally through assigned roles.
+I wanted a practical way to understand enterprise identity integration beyond reading about OAuth, OpenID Connect and role-based access control. The goal was to build a lab where an application authenticates through Microsoft Entra ID and receives application permissions centrally through assigned roles.
 
-For the application, I chose Grafana OSS. It provides a native Microsoft Entra ID authentication provider and supports application-role mapping.
+I chose Grafana OSS because it provides a native Microsoft Entra ID authentication provider and supports application-role mapping.
 
-This post documents the lab from container deployment through administrator and viewer tests. The same pattern can be adapted for another OIDC-compatible application, although each application has its own callback URI and claim-mapping requirements.
+This post documents the lab from container deployment through administrator and viewer tests. The same broad pattern can be adapted for another OIDC-compatible application, although each application has its own callback URI and claim-mapping requirements.
 
 ## What the lab demonstrates
 
-- Grafana OSS running in Docker Compose.
+- Grafana OSS 13.4.0 running in Docker Compose.
 - A single-tenant Entra web app registration.
 - OIDC sign-in through Entra ID.
 - Application roles assigned to security groups.
 - Role synchronisation into Grafana.
 - Separation of organisation Admin from server-wide Grafana Admin.
 
-The public version intentionally uses generic account, group and application names. It does not disclose tenant-specific identifiers, user principal names, secrets, internal hostnames or screenshots of account details.
+The public version uses generic application and group names and placeholders. It does not disclose tenant-specific identifiers, user principal names, secrets, internal hostnames or account screenshots.
 
-## Architecture
+## Architecture: control plane and runtime plane
 
-![OIDC architecture](../architecture/oidc-architecture.svg)
+![Expanded Grafana and Entra OIDC architecture](../architecture/oidc-architecture.svg)
 
-The browser opens Grafana. Grafana redirects the user to Entra ID. Entra authenticates the user and evaluates their application-role assignment, then returns the authorization response and tokens. Grafana validates the response and maps the role claim to an application permission.
+The architecture is deliberately split into two views.
+
+**Control plane:** an Entra administrator creates the app registration, configures the OIDC client and callback, defines the application roles, and uses the enterprise application (service principal) to assign security groups to those roles. This is where access is provisioned.
+
+**Runtime plane:** a user opens Grafana. Grafana redirects the browser to Entra's authorization endpoint. Entra authenticates the user and evaluates the existing role assignment. The browser returns to Grafana's `/login/azuread` callback, Grafana completes the token exchange/validation, reads the role information and maps it to Grafana permissions.
+
+This distinction matters: the group-to-role assignment is an administrative configuration relationship, not an Entra node sending a request to itself during sign-in.
 
 ## Running Grafana locally
 
-The lab uses a pinned Grafana image and a local-only port binding:
+The lab uses a pinned image and loopback-only port binding:
 
 ```yaml
 services:
@@ -49,9 +55,9 @@ volumes:
   grafana_data:
 ```
 
-The loopback binding means the service is intended to be reached from the same machine. The local example address is `http://localhost:3000`; it is not a production URL or a remotely accessible endpoint.
+The service is intended to be reached from the same machine at `http://localhost:3000`. It is not a production or remote-access URL.
 
-Create a private `.env` file from `.env.example`, replace placeholders locally, then start the service:
+Create a private `.env` file from `.env.example`, replace placeholders locally and start the service:
 
 ```bash
 cp .env.example .env
@@ -68,13 +74,7 @@ Create a single-tenant Web app registration for the Grafana lab. Use the callbac
 http://localhost:3000/login/azuread
 ```
 
-The URI must match the port mapping and the Grafana callback path exactly. Record the client ID and tenant ID privately; do not publish them. Create a client secret and store its **Value** only in the local `.env` file or a secret manager. Never commit it.
-
-## Configuring Grafana OIDC
-
-The environment variables in `.env.example` show the required configuration shape. Replace the client ID, secret and tenant placeholders locally. The configuration enables Grafana's native Entra provider, uses the authorization and token endpoints for the selected tenant, requests OIDC identity scopes, enables PKCE and allows deliberate mapping of the `GrafanaAdmin` app role.
-
-Do not dump the full container environment or logs into public issue trackers: the environment contains a client secret and operational logs may contain identifying information.
+The URI must match the port mapping and callback path exactly. Record the client ID and tenant ID privately. Create a client secret and store its **Value** only in the local `.env` file or a secret manager.
 
 ## Application roles and groups
 
@@ -85,15 +85,15 @@ I defined two generic app roles:
 | Grafana Server Admin | `GrafanaAdmin` | Server-wide administrator |
 | Grafana Viewer | `Viewer` | Read-only organisation access |
 
-Then I created security groups and assigned each group to its corresponding role through the Enterprise application **Users and groups** page. Direct group membership is required for this assignment scenario; nested group membership does not work as expected.
+Then I created security groups and assigned each group to its corresponding role through the Enterprise application **Users and groups** page. Direct group membership was used for this assignment scenario.
 
-The useful enterprise pattern is the separation of concerns: groups organise people, app roles define the application-specific authorisation contract, and Grafana maps the resulting role claim into its own permission model.
+The enterprise pattern separates concerns: groups organise people, app roles define the application's authorisation contract, Entra emits assigned role information in the token's `roles` claim, and Grafana maps that role to its own permission model.
 
 ## Validation
 
 I tested two separate identities. The administrator received Grafana server-admin privileges and organisation Admin access. The viewer received no server-admin privileges and the Viewer organisation role. Grafana displayed the permission source as synchronised through AzureAD.
 
-The public documentation deliberately does not include actual email addresses, tenant IDs, group object IDs or screenshots containing account information.
+Actual email addresses, tenant IDs, group object IDs and identifying screenshots are intentionally excluded from this public version.
 
 ## What I learned
 
@@ -107,7 +107,7 @@ The public documentation deliberately does not include actual email addresses, t
 
 ## Reusing the pattern
 
-For another OIDC application, register a separate client, use its exact callback URI, define role values that the application supports, assign groups, configure claim mapping and test administrator, read-only, unassigned and disabled-user scenarios. Do not copy Grafana's callback path or role values into another application unless that application explicitly requires them.
+For another OIDC application, register a separate client, use its exact callback URI, define role values the application supports, assign groups, configure claim mapping and test administrator, read-only, unassigned and disabled-user scenarios. Do not copy Grafana's callback path or role values into another application unless that application explicitly requires them.
 
 ## Production considerations
 
