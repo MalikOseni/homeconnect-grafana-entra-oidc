@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="560" viewBox="0 0 1100 560" role="img" aria-labelledby="title desc">
+<title id="title">Grafana and Microsoft Entra ID OIDC architecture</title>
+<desc id="desc">Users open Grafana. Grafana redirects to Microsoft Entra ID for OIDC authentication. Entra evaluates application role assignments and returns tokens. Grafana validates the response and maps roles to permissions. Entra administrators assign groups to application roles.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#475569"/></marker></defs>
+<rect width="1100" height="560" fill="#f8fafc"/>
+<text x="550" y="44" text-anchor="middle" font-family="Arial,sans-serif" font-size="25" font-weight="700" fill="#0f172a">OIDC authentication and application-role mapping</text>
+<g font-family="Arial,sans-serif" fill="#0f172a" stroke="#334155" stroke-width="2">
+<rect x="55" y="190" width="185" height="100" rx="14" fill="#e2e8f0"/><text x="147" y="232" text-anchor="middle" stroke="none" font-size="20" font-weight="700">User / Browser</text><text x="147" y="260" text-anchor="middle" stroke="none" font-size="14">Starts sign-in</text>
+<rect x="360" y="175" width="250" height="130" rx="14" fill="#dbeafe"/><text x="485" y="220" text-anchor="middle" stroke="none" font-size="22" font-weight="700">Grafana OSS</text><text x="485" y="250" text-anchor="middle" stroke="none" font-size="15">OIDC relying party</text><text x="485" y="275" text-anchor="middle" stroke="none" font-size="14">Local Docker service</text>
+<rect x="790" y="175" width="250" height="130" rx="14" fill="#dcfce7"/><text x="915" y="220" text-anchor="middle" stroke="none" font-size="22" font-weight="700">Microsoft Entra ID</text><text x="915" y="250" text-anchor="middle" stroke="none" font-size="15">OIDC identity provider</text><text x="915" y="275" text-anchor="middle" stroke="none" font-size="14">Authentication + role claims</text>
+<rect x="760" y="395" width="300" height="95" rx="14" fill="#fef3c7"/><text x="910" y="430" text-anchor="middle" stroke="none" font-size="18" font-weight="700">Entra app-role assignments</text><text x="910" y="458" text-anchor="middle" stroke="none" font-size="14">Security groups → app roles</text>
+<rect x="350" y="395" width="270" height="95" rx="14" fill="#ede9fe"/><text x="485" y="430" text-anchor="middle" stroke="none" font-size="18" font-weight="700">Grafana session</text><text x="485" y="458" text-anchor="middle" stroke="none" font-size="14">Admin / Viewer permissions</text>
+</g>
+<g fill="none" stroke="#475569" stroke-width="3" marker-end="url(#arrow)">
+<path d="M240 240 H350"/><path d="M610 205 H780"/><path d="M780 275 H620"/><path d="M485 305 V385"/><path d="M910 395 V315"/>
+</g>
+<g font-family="Arial,sans-serif" font-size="14" fill="#334155">
+<text x="295" y="225" text-anchor="middle">Open app</text><text x="695" y="190" text-anchor="middle">OIDC request</text><text x="695" y="300" text-anchor="middle">Response + tokens</text><text x="505" y="350">Validate + map roles</text><text x="930" y="360" text-anchor="middle">Assignment data</text>
+</g>
+<text x="550" y="530" text-anchor="middle" font-family="Arial,sans-serif" font-size="13" fill="#64748b">Conceptual flow. No tenant-specific identifiers, addresses or account names are represented.</text>
+</svg>
