@@ -1,24 +1,30 @@
 # Grafana + Microsoft Entra ID: OIDC SSO Lab
 
-A reproducible local lab showing how to integrate Grafana OSS with Microsoft Entra ID using OpenID Connect (OIDC), then map Entra application roles to Grafana permissions.
+A reproducible local lab showing how Grafana OSS integrates with Microsoft Entra ID using OpenID Connect (OIDC), and how Entra application roles map to Grafana permissions.
 
-> **Scope:** This repository documents a local development lab. It uses generic names, placeholder identity-provider values and a loopback-only port binding. It is not a production deployment guide.
-
-## What the lab demonstrates
-
-- Running Grafana OSS in Docker Compose.
-- Registering Grafana as a Web application in Microsoft Entra ID.
-- Configuring Grafana's native Entra ID authentication provider.
-- Assigning Entra application roles to security groups.
-- Mapping the `roles` claim to Grafana permissions.
-- Distinguishing an organisation `Admin` role from Grafana server-admin privileges.
-- Testing administrator and read-only access with separate test identities.
+> **Scope:** This is a local development lab, not a production deployment guide. Public examples use generic names and placeholders. The Compose service is bound to loopback only.
 
 ## Architecture
 
-![OIDC authentication and role assignment architecture](architecture/oidc-architecture.svg)
+![Expanded Grafana and Entra OIDC architecture](architecture/oidc-architecture.svg)
+
+The architecture separates two related flows:
+
+- **Control plane:** an Entra administrator configures the app registration, enterprise application/service principal, app roles, security groups and group-to-role assignments.
+- **Runtime plane:** a user opens Grafana; Grafana redirects to Entra; Entra authenticates the user and returns an authorization response/token containing assigned role information; Grafana maps the role to permissions and establishes a session.
 
 The diagram is also available as [Mermaid source](architecture/oidc-architecture.mmd).
+
+## What the lab demonstrates
+
+- Grafana OSS 13.4.0 running in Docker Compose.
+- A single-tenant Microsoft Entra web app registration.
+- Grafana's native Entra ID authentication provider.
+- The Grafana callback path: `/login/azuread`.
+- Entra application roles: `GrafanaAdmin` and `Viewer`.
+- Security-group assignment to those application roles.
+- Mapping of the Entra `roles` claim to Grafana permissions.
+- Separate verification of server-admin and read-only access.
 
 ## Repository structure
 
@@ -42,67 +48,55 @@ The diagram is also available as [Mermaid source](architecture/oidc-architecture
 
 ## Quick start
 
-### Prerequisites
-
-- Docker Engine and Docker Compose (either `docker compose` or a compatible `docker-compose` command).
-- A Microsoft Entra tenant where you can register applications and assign users/groups to enterprise applications.
-- Two test identities are recommended: one administrator and one viewer.
-
-### 1. Start Docker
-
-Start your Docker-compatible runtime. Confirm that the CLI can reach the daemon:
+Requirements: Docker Engine and Compose, plus an Entra tenant where you can register applications and assign users/groups.
 
 ```bash
-docker info
-```
-
-### 2. Create the local configuration
-
-Clone this repository, then create a private environment file from the template:
-
-```bash
+git clone https://github.com/MalikOseni/homeconnect-grafana-entra-oidc.git
+cd homeconnect-grafana-entra-oidc
 cp .env.example .env
 chmod 600 .env
 ```
 
-Edit `.env` and replace every placeholder with values from your own app registration. **Never commit `.env`.**
-
-### 3. Start Grafana
+Edit `.env` locally and replace all placeholders. Never commit it.
 
 ```bash
 docker compose up -d
 docker compose ps
 ```
 
-Open `http://localhost:3000` on the same machine. The Compose file binds the service to `127.0.0.1`, so it is not published on all network interfaces. Change the mapping only when you intentionally need a different local port or deployment topology.
+Open `http://localhost:3000` on the same machine. The Compose file binds to `127.0.0.1`, not all network interfaces.
 
-On a fresh data volume, Grafana commonly prompts you to change the initial local administrator password. Use the credentials configured for your own instance; do not rely on defaults after first setup.
+Follow the [end-to-end guide](docs/end-to-end-guide.md) for Entra configuration, role assignment and validation.
 
-### 4. Configure Entra ID
+## Important role distinction
 
-Follow the [end-to-end guide](docs/end-to-end-guide.md) for app registration, callback URI, client credential handling, application roles, group assignment and verification.
+- `Viewer`: read-only organisation access.
+- `Admin`: organisation-level administrator.
+- `GrafanaAdmin`: Grafana server-wide administrator, when the relevant setting is enabled.
 
-## Security and privacy notes
+Do not assign `GrafanaAdmin` broadly.
 
-- `.env.example` contains placeholders only. Keep `.env` private and excluded from Git.
-- Never publish client secrets, tokens, tenant IDs, app/client IDs, user principal names, group object IDs, screenshots with account details, sign-in logs, or internal hostnames.
-- The callback and `localhost` endpoint shown here are generic local-development examples, not production endpoints.
-- The sample port binding is loopback-only. Do not remove `127.0.0.1` or expose Grafana externally without a deliberate secure deployment design.
-- Use HTTPS, a trusted DNS name, secure secret storage, least-privilege assignments and an operational access/recovery plan for remote environments.
+## Security and privacy
 
-## Test outcome
+- `.env.example` contains placeholders only. Keep the real `.env` private.
+- Never publish client secrets, access/ID tokens, tenant IDs, client IDs, user principal names, group object IDs, raw sign-in logs or identifying screenshots.
+- `http://localhost:3000/login/azuread` is a local-development callback example only.
+- Do not expose Grafana externally by removing the loopback binding.
+- A remote deployment needs HTTPS, a trusted hostname, the correct external Grafana URL/callback, managed secret storage, least privilege and a recovery plan.
 
-The lab was validated with two distinct test roles: an administrator received Grafana server-admin privileges and organisation Admin access; a read-only test identity received Viewer access. User identities and tenant-specific configuration have intentionally been omitted from this public documentation.
+## Test outcome documented
+
+Two separate test roles were validated: an administrator received Grafana server-admin and organisation Admin access; a viewer received no server-admin privilege and the Viewer organisation role. Public documentation omits the original identities and tenant-specific configuration.
 
 ## Not covered
 
-Production reverse-proxy/TLS deployment, automated secret rotation, Conditional Access policy design, token capture/inspection, automated provisioning/deprovisioning and integration with a second application are follow-up exercises, not claims of completed testing.
+Production reverse proxy/TLS, automated secret rotation, Conditional Access policy design, automated provisioning/deprovisioning and a second live OIDC application are not claimed as completed lab tests.
 
 ## References
 
-- [Grafana: Configure Microsoft Entra ID OAuth authentication](https://grafana.com/docs/grafana/latest/setup-grafana/configure-access/configure-authentication/entraid/)
-- [Microsoft Learn: Add app roles to an application and receive them in a token](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-app-roles-in-apps)
-- [Microsoft Learn: Configure token claims, groups and app roles](https://learn.microsoft.com/en-us/security/zero-trust/develop/configure-tokens-group-claims-app-roles)
+- [Grafana: Microsoft Entra ID OAuth authentication](https://grafana.com/docs/grafana/latest/setup-grafana/configure-access/configure-authentication/entraid/)
+- [Microsoft Learn: App roles](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-app-roles-in-apps)
+- [Microsoft Learn: Token claims, groups and app roles](https://learn.microsoft.com/en-us/security/zero-trust/develop/configure-tokens-group-claims-app-roles)
 - [Docker Compose documentation](https://docs.docker.com/compose/)
 
 ## License
