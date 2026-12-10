@@ -1,0 +1,9 @@
+flowchart LR
+    U[User / Browser] -->|1. Open Grafana| G[Grafana OSS<br/>Local Docker service]
+    G -->|2. OIDC authorization request| E[Microsoft Entra ID]
+    E -->|3. Authenticate user<br/>evaluate app-role assignment| E
+    E -->|4. Authorization response / tokens<br/>roles claim| G
+    G -->|5. Validate response<br/>map role to Grafana permission| S[Grafana session]
+    S --> A[Admin permissions]
+    S --> V[Viewer permissions]
+    AG[Entra admin assigns<br/>groups to app roles] --> E
