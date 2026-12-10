@@ -1,9 +1,29 @@
-flowchart LR
-    U[User / Browser] -->|1. Open Grafana| G[Grafana OSS<br/>Local Docker service]
-    G -->|2. OIDC authorization request| E[Microsoft Entra ID]
-    E -->|3. Authenticate user<br/>evaluate app-role assignment| E
-    E -->|4. Authorization response / tokens<br/>roles claim| G
-    G -->|5. Validate response<br/>map role to Grafana permission| S[Grafana session]
-    S --> A[Admin permissions]
-    S --> V[Viewer permissions]
-    AG[Entra admin assigns<br/>groups to app roles] --> E
+flowchart TB
+  subgraph CONTROL["CONTROL PLANE — configured by an Entra administrator"]
+    direction LR
+    EA["Entra administrator"] --> REG["App registration<br/>Grafana-OIDC-Lab"]
+    REG --> SP["Enterprise application<br/>(service principal)"]
+    REG --- META["OIDC client metadata<br/>Client ID · tenant authority<br/>Web redirect URI · app roles"]
+    GROUPS["Security groups<br/>SG-Grafana-Administrators<br/>SG-Grafana-Viewers"] --> ASSIGN["Role assignments<br/>Group → application role"]
+    SP --> ASSIGN
+    ASSIGN --> ROLES["App roles<br/>GrafanaAdmin<br/>Viewer"]
+  end
+
+  subgraph RUNTIME["RUNTIME PLANE — user sign-in and authorisation"]
+    direction LR
+    USER["User / Browser"] -->|"1. Open local Grafana"| GRAFANA["Grafana OSS 13.4.0<br/>Docker Compose<br/>127.0.0.1:3000"]
+    ENV["Local .env<br/>client ID · tenant endpoints<br/>client secret (private)"] -. "container environment" .-> GRAFANA
+    GRAFANA -->|"2. Redirect to /authorize<br/>OIDC request + state/nonce"| ENTRA["Microsoft Entra ID<br/>OIDC identity provider"]
+    ENTRA -->|"3. Authenticate user<br/>evaluate assigned app role"| CALLBACK["4. Redirect to<br/>/login/azuread<br/>authorization response"]
+    CALLBACK -->|"5. Token exchange / validation<br/>roles claim"| GRAFANA
+    GRAFANA -->|"6. Map Entra app role<br/>to Grafana permission"| SESSION["Grafana session"]
+    SESSION --> ADMIN["Grafana server admin<br/>GrafanaAdmin"]
+    SESSION --> VIEWER["Organisation Viewer<br/>Viewer"]
+  end
+
+  ROLES -. "role definitions and assignments<br/>appear in issued roles claim" .-> ENTRA
+
+  classDef control fill:#fff7ed,stroke:#c2410c,color:#7c2d12;
+  classDef runtime fill:#eff6ff,stroke:#1d4ed8,color:#1e3a8a;
+  class REG,SP,META,GROUPS,ASSIGN,ROLES,EA control;
+  class USER,GRAFANA,ENV,ENTRA,CALLBACK,SESSION,ADMIN,VIEWER runtime;
