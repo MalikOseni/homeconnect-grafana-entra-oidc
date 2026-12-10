@@ -1,0 +1,21 @@
+flowchart TB
+ subgraph C["CONTROL PLANE — Entra configuration"]
+  direction LR
+  A["Entra administrator"] --> R["App registration<br/>OIDC client · callback · app roles"]
+  R --> S["Enterprise application<br/>service principal"]
+  G["Security groups<br/>SG-Grafana-Administrators<br/>SG-Grafana-Viewers"] --> X["Group-to-role assignments"]
+  S --> X
+  X --> Q["App roles<br/>GrafanaAdmin · Viewer"]
+ end
+ subgraph T["RUNTIME PLANE — interactive sign-in"]
+  direction LR
+  U["User / Browser"] -->|"1. Open"| F["Grafana OSS 13.4.0<br/>Docker Compose<br/>127.0.0.1:3000"]
+  E["Private .env<br/>client ID · tenant endpoints · secret"] -. "container environment" .-> F
+  F -->|"2. OIDC /authorize request"| I["Microsoft Entra ID<br/>OIDC identity provider"]
+  I -->|"3. Authenticate + evaluate role"| B["4. Redirect to<br/>/login/azuread"]
+  B -->|"5. Token exchange / validation<br/>roles claim"| F
+  F -->|"6. Map role to permission"| H["Grafana session"]
+  H --> AD["Grafana server admin<br/>GrafanaAdmin"]
+  H --> VW["Organisation Viewer<br/>Viewer"]
+ end
+ Q -. "assigned role is represented in token claims" .-> I
