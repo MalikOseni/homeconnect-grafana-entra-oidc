@@ -1,0 +1,14 @@
+services:
+  grafana:
+    image: grafana/grafana:13.4.0
+    restart: unless-stopped
+    ports:
+      # Local-machine access only; do not change to 3000:3000 unintentionally.
+      - "127.0.0.1:3000:3000"
+    env_file:
+      - .env
+    volumes:
+      - grafana_data:/var/lib/grafana
+
+volumes:
+  grafana_data:
